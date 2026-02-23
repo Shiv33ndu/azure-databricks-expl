@@ -1,0 +1,76 @@
+# This is a Databricks asset bundle definition for azure-databrick-expl.
+# The Databricks extension requires databricks.yml configuration file.
+# See https://docs.databricks.com/dev-tools/bundles/index.html for documentation.
+
+bundle:
+  name: azure-databrick-expl
+
+# -----
+
+variables:
+  catalog:
+    default: "shivendu_eunorth"  
+  
+  landing_volume:
+    default: "00_landing"
+  
+  bronze_schema:
+    default: "01_bronze"
+
+resources:
+  pipelines:
+    telematics_pipeline:
+      name: "Telematics_Bronze_Pipeline"
+      catalog: "shivendu_eunorth"             
+      schema: "01_bronze"                   
+      libraries:
+        - file:
+            path: ./src/transformations/kinesis_final.py
+      development: true
+      serverless: true
+    
+    Ingest_Object_storage:
+      name: "Ingest Object storage into Bronze"
+      catalog: "shivendu_eunorth"
+      schema: "01_bronze"
+      libraries:
+        - file:
+            path: ./src/ingest_object_storage/transformations/my_transformation.py
+        
+        - file:
+            path: ./src/ingest_object_storage/transformations/metadata_img_schema.py
+
+      development: true
+      serverless: true
+
+    silver_transformations_pipeline:
+      name: "Transform the bronze tables into silver tables"
+      catalog: "shivendu_eunorth"
+      schema: "02_silver"
+      environment:
+        dependencies:
+          - geopy
+      libraries:
+        - file:
+            path: ./src/silver_transformations/transformations/01_bronze_to_silver.py
+
+        - file:
+            path: ./src/silver_transformations/transformations/02_silver_to_gold.py
+      
+      development: true
+      serverless: true
+
+# -------
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: ${DATABRICKS_HOST}
+
+  ## Optionally, there could be 'staging' or 'prod' targets here.
+  #
+  # prod:
+  #   workspace:
+  #     host: ${DATABRICKS_HOST_PROD}
